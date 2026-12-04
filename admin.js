@@ -3,14 +3,14 @@
 // jogos e perguntas (imagem, vídeo) · regras do jogo · salas e resultados · acessos
 // ════════════════════════════════════════════════════════════
 const AD = { perfil: null, nome: '', jogos: [], cfg: {}, perfis: [] }
-const CFG_PADRAO = { nome_jogo: 'Arena Fomento', tempo_padrao: 20, tempo_min: 10, tempo_max: 60, tempo_flexivel: true, pontos_padrao: 1, pontos_flexivel: true, bonus_rapidez_permitido: true, pede_cidade: true, funcoes: ['Agente de crédito', 'Estagiário', 'Equipe Fomento'], permite_entrar_depois: false, max_jogadores: 300, mostrar_pergunta_celular: true }
+const CFG_PADRAO = { nome_jogo: 'Arena Fomento', tempo_padrao: 20, tempo_min: 10, tempo_max: 60, tempo_flexivel: true, pontos_padrao: 1, pontos_flexivel: true, bonus_rapidez_permitido: true, pede_cidade: true, funcoes: ['Agente de crédito', 'Estagiário', 'Equipe Fomento'], permite_entrar_depois: false, max_jogadores: 300, mostrar_pergunta_celular: true, cadastro_aberto: true }
 
 async function iniciar() {
   if (!SESSAO) return telaLogin({ titulo: 'Painel admin', subtitulo: 'Jogos, perguntas, regras e acessos da Arena.', aoEntrar: iniciar })
   let pf
   try { pf = await perfilAtual() } catch (e) { return telaLogin({ titulo: 'Painel admin', subtitulo: 'Entre de novo para continuar.', aoEntrar: iniciar }) }
   if (pf.trocar) return telaSenhaNova(iniciar)
-  if (pf.perfil !== 'admin') return ($('raiz').innerHTML = `<div class="login"><div class="login-caixa" style="text-align:center"><div style="font-size:48px">🔒</div><h2>Só para admins</h2><p class="sub">${pf.perfil === 'apresentador' ? 'Você é apresentador: crie salas pela área do apresentador.' : 'Seu login não tem acesso à Arena.'}</p><div class="acoes" style="justify-content:center">${pf.perfil ? '<a class="btn pri" href="apresentar.html">Área do apresentador</a>' : ''}<button class="btn" onclick="sair()">Sair</button></div></div></div>`)
+  if (pf.perfil !== 'admin') return ($('raiz').innerHTML = `<div class="login"><div class="login-caixa" style="text-align:center"><div style="font-size:48px">🔒</div><h2>Só para admins</h2><p class="sub">${pf.perfil === 'apresentador' ? 'Você é apresentador: crie salas pela área do apresentador.' : pf.pendente ? 'Sua conta foi criada e está <b>esperando a aprovação</b> de um admin.' : 'Sua conta não tem acesso a este painel.'}</p><div class="acoes" style="justify-content:center">${pf.perfil ? '<a class="btn pri" href="apresentar.html">Área do apresentador</a>' : ''}<button class="btn" onclick="sair()">Sair</button></div></div></div>`)
   AD.perfil = pf.perfil; AD.nome = pf.nome
   window.onhashchange = rota
   await carregar(); rota()
@@ -35,7 +35,8 @@ function rota() {
   telaJogos()
 }
 function moldura(ativo, html) {
-  const it = [['jogos', '🎮', 'Jogos e perguntas'], ['regras', '⚙️', 'Regras do jogo'], ['salas', '📊', 'Salas e resultados'], ['acessos', '🔐', 'Acessos']]
+  const np = AD.perfis.filter(p => p.pendente).length
+  const it = [['jogos', '🎮', 'Jogos e perguntas'], ['regras', '⚙️', 'Regras do jogo'], ['salas', '📊', 'Salas e resultados'], ['acessos', '🔐', 'Acessos' + (np ? ` <span class="chip ruim">${np}</span>` : '')]]
   $('raiz').innerHTML = `<div class="adm">
     <aside class="adm-lado">
       <span class="logo"><span class="logo-icone">⚡</span><span>Arena<b>Fomento</b></span></span>
@@ -225,6 +226,8 @@ function telaRegras() {
       <div class="duas"><label>Máximo de pessoas por sala<input type="number" id="r-max" min="2" max="2000" value="${c.max_jogadores}"></label><div></div></div>
       <label class="campo-check"><input type="checkbox" id="r-depois" ${c.permite_entrar_depois ? 'checked' : ''}> Por padrão, deixar entrar depois que o jogo começou</label>
       <label class="campo-check"><input type="checkbox" id="r-cel" ${c.mostrar_pergunta_celular ? 'checked' : ''}> Por padrão, mostrar a pergunta no celular</label>
+      <h3 style="margin-top:10px">🔐 Contas</h3>
+      <label class="campo-check"><input type="checkbox" id="r-cad" ${c.cadastro_aberto !== false ? 'checked' : ''}> Mostrar “Criar conta” na tela de login <span class="dica">(a conta só funciona depois que um admin aprovar)</span></label>
       <div class="acoes" style="justify-content:flex-start"><button class="btn pri grande" id="r-ok">Salvar regras</button></div>
     </div>`)
   const fns = () => { $('r-fns').innerHTML = funcoes.map((f, i) => `<span>${esc(f)}<button title="Tirar" data-i="${i}">✕</button></span>`).join('') || '<span class="dica">Nenhuma: não pergunta a função.</span>'; $('r-fns').querySelectorAll('button').forEach(b => b.onclick = () => { funcoes.splice(+b.dataset.i, 1); fns() }) }
@@ -234,7 +237,7 @@ function telaRegras() {
     const n = id => +$(id).value
     const d = { nome_jogo: c.nome_jogo || 'Arena Fomento', tempo_padrao: n('r-tp'), tempo_min: n('r-tmin'), tempo_max: n('r-tmax'), tempo_flexivel: $('r-tflex').checked,
       pontos_padrao: Math.max(1, n('r-pp')), pontos_flexivel: $('r-pflex').checked, bonus_rapidez_permitido: $('r-bonus').checked, pede_cidade: $('r-cid').checked, funcoes,
-      max_jogadores: Math.max(2, n('r-max')), permite_entrar_depois: $('r-depois').checked, mostrar_pergunta_celular: $('r-cel').checked }
+      max_jogadores: Math.max(2, n('r-max')), permite_entrar_depois: $('r-depois').checked, mostrar_pergunta_celular: $('r-cel').checked, cadastro_aberto: $('r-cad').checked }
     if (!(d.tempo_min >= 5 && d.tempo_min <= d.tempo_padrao && d.tempo_padrao <= d.tempo_max)) return toast('O tempo padrão precisa ficar entre o mínimo e o máximo (mínimo de 5 s).', true)
     try { await api('jg_config?on_conflict=id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { id: 1, dados: d, atualizado_em: new Date().toISOString() } }); toast('✓ Regras salvas'); recarregar() }
     catch (e) { toast(e.message, true) }
@@ -299,16 +302,30 @@ async function telaAcessos() {
   }
   moldura('acessos', `<div class="cab"><div><h1>Acessos</h1><p class="sub"><b>Admin</b> mexe em tudo deste painel. <b>Apresentador</b> só cria salas e conduz o jogo. Quem joga não precisa de login.</p></div>
       <div class="dir"><button class="btn pri" onclick="modalPessoa()">+ Pessoa</button></div></div>
+    ${AD.perfis.some(p => p.pendente) ? `<div class="cartao" style="margin-bottom:16px;border-color:#F5D78E;background:#FFFBEF"><h3>⏳ Esperando aprovação</h3><p class="sub">Criaram conta pela tela de login. Escolha o perfil e aprove, ou recuse.</p>
+      <div style="display:grid;gap:8px">${AD.perfis.filter(p => p.pendente).map(p => `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;background:#fff;border:1px solid var(--linha);border-radius:14px">
+        <div style="flex:1;min-width:200px"><b>${esc(p.nome)}</b><br><span class="dica mono">${esc(p.email)}</span> <span class="dica">· ${dataHoraBR(p.criado_em)}</span></div>
+        <select id="ap-${esc(p.email)}" style="width:auto"><option value="apresentador">Apresentador</option><option value="admin">Admin</option></select>
+        <button class="btn p verde" onclick="aprovar('${esc(p.email)}')">✓ Aprovar</button><button class="btn p" onclick="recusar('${esc(p.email)}')">Recusar</button></div>`).join('')}</div></div>` : ''}
     ${semAdmin ? `<div class="aviso" style="margin-bottom:16px">⚠️ Ainda não há admin cadastrado: enquanto isso, <b>qualquer login entra como admin</b>. <button class="btn p pri" onclick="meCadastrar()">Me cadastrar como admin</button></div>` : ''}
     <div class="tabela-wrap"><table class="t"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Login</th><th>Situação</th><th></th></tr></thead><tbody>
-    ${AD.perfis.map(p => `<tr style="${p.ativo ? '' : 'opacity:.5'}"><td><b>${esc(p.nome)}</b>${p.email === SESSAO.email ? ' <span class="chip ok">você</span>' : ''}</td><td class="mono">${esc(p.email)}</td>
+    ${AD.perfis.filter(p => !p.pendente).map(p => `<tr style="${p.ativo ? '' : 'opacity:.5'}"><td><b>${esc(p.nome)}</b>${p.email === SESSAO.email ? ' <span class="chip ok">você</span>' : ''}</td><td class="mono">${esc(p.email)}</td>
       <td>${p.perfil === 'admin' ? '<span class="chip roxo">Admin</span>' : '<span class="chip">Apresentador</span>'}</td><td>${sit(p)}</td><td>${p.ativo ? '<span class="chip ok">ativo</span>' : '<span class="chip">desativado</span>'}</td>
       <td style="white-space:nowrap;text-align:right"><button class="btn p" onclick="modalPessoa('${esc(p.email)}')">Editar</button>${p.email === SESSAO.email ? '' : `<button class="btn p" onclick="modalSenha('${esc(p.email)}')">🔑 Nova senha</button><button class="btn p" title="Excluir" onclick="excluirPessoa('${esc(p.email)}')">🗑</button>`}</td></tr>`).join('') || '<tr><td colspan="6" class="vazio">Ninguém cadastrado.</td></tr>'}
     </tbody></table></div>`)
 }
+async function aprovar(email) {
+  const perfil = document.getElementById('ap-' + email).value
+  try { await api(`jg_perfis?email=eq.${encodeURIComponent(email)}`, { method: 'PATCH', body: { ativo: true, pendente: false, perfil } }); toast(`✓ Aprovado como ${perfil === 'admin' ? 'admin' : 'apresentador'}`); recarregar() }
+  catch (e) { toast(e.message, true) }
+}
+async function recusar(email) {
+  if (!await confirmar('Recusar o cadastro?', `A conta de <b>${esc(email)}</b> é apagada.`, 'Recusar', true)) return
+  try { await rpc('jg_excluir_pessoa', { p_email: email }); toast('✓ Cadastro recusado'); recarregar() } catch (e) { toast(e.message, true) }
+}
 const unicoAdmin = email => { const a = AD.perfis.filter(p => p.perfil === 'admin' && p.ativo); return a.length === 1 && a[0].email === email }
 async function meCadastrar() {
-  try { await api('jg_perfis?on_conflict=email', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { email: SESSAO.email, nome: AD.nome || SESSAO.email.split('@')[0], perfil: 'admin', ativo: true } }); toast('✓ Você é admin'); recarregar() }
+  try { await api('jg_perfis?on_conflict=email', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { email: SESSAO.email, nome: AD.nome || SESSAO.email.split('@')[0], perfil: 'admin', ativo: true, pendente: false } }); toast('✓ Você é admin'); recarregar() }
   catch (e) { toast(e.message, true) }
 }
 function modalPessoa(email) {
@@ -329,11 +346,10 @@ function modalPessoa(email) {
     if (!email && senha.length < 8) return toast('A senha precisa de 8 caracteres.', true)
     $('p-ok').disabled = true
     try {
-      await api('jg_perfis?on_conflict=email', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { email: em, nome, perfil, ativo } })
+      await api('jg_perfis?on_conflict=email', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { email: em, nome, perfil, ativo, pendente: false } })
       if (email) { fecharModal(); toast('✓ Salvo'); return recarregar() }
       const r = await rpc('jg_definir_login', { p_email: em, p_senha: senha })
       await recarregar()
-      if (r === 'outro_sistema') return abrirModal(`<h2>✓ Acesso liberado</h2><p><b>${esc(em)}</b> já tinha login em outro sistema da Fomento (como a Trilha). Ele entra na Arena com a mesma senha de sempre.</p><div class="acoes"><button class="btn pri" onclick="fecharModal()">Ok</button></div>`)
       modalCredenciais(em, nome, senha, perfil)
     } catch (e) { toast(e.message, true); if ($('p-ok')) $('p-ok').disabled = false }
   }
@@ -347,7 +363,6 @@ function modalSenha(email) {
     const senha = $('s-senha').value.trim(); if (senha.length < 8) return toast('Use pelo menos 8 caracteres.', true)
     try {
       const r = await rpc('jg_definir_login', { p_email: email, p_senha: senha }); await recarregar()
-      if (r === 'outro_sistema') return abrirModal(`<h2>Conta de outro sistema</h2><p>O login de <b>${esc(email)}</b> foi criado em outro sistema (como a Trilha), então a senha não é trocada por aqui. Ele usa a mesma senha de lá.</p><div class="acoes"><button class="btn pri" onclick="fecharModal()">Ok</button></div>`)
       modalCredenciais(email, p.nome, senha, p.perfil)
     } catch (e) { toast(e.message, true) }
   }

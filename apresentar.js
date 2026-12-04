@@ -10,7 +10,9 @@ async function iniciar() {
   if (!SESSAO) return telaLogin({ titulo: 'Área do apresentador', subtitulo: 'Entre para criar uma sala e comandar o jogo.', aoEntrar: iniciar })
   let pf
   try { pf = await perfilAtual() } catch (e) { return telaLogin({ titulo: 'Área do apresentador', subtitulo: 'Entre de novo para continuar.', aoEntrar: iniciar }) }
-  if (!pf.perfil) return moldura(`<div class="cartao-e" style="max-width:520px;margin:40px auto;text-align:center"><div style="font-size:48px">🔒</div><h2>Seu login ainda não tem acesso</h2><p class="sub">Peça ao admin da Arena para cadastrar <b>${esc(SESSAO.email)}</b> como apresentador.</p><button class="btn" onclick="sair()">Sair</button></div>`)
+  if (!pf.perfil) return moldura(pf.pendente
+    ? `<div class="cartao-e" style="max-width:520px;margin:40px auto;text-align:center"><div style="font-size:48px">⏳</div><h2>Esperando aprovação</h2><p class="sub">Sua conta <b>${esc(SESSAO.email)}</b> foi criada. Assim que o admin da Arena aprovar, você consegue criar salas.</p><button class="btn" onclick="location.reload()">Já aprovaram? Atualizar</button> <button class="btn" onclick="sair()">Sair</button></div>`
+    : `<div class="cartao-e" style="max-width:520px;margin:40px auto;text-align:center"><div style="font-size:48px">🔒</div><h2>Sua conta ainda não tem acesso</h2><p class="sub">Peça ao admin da Arena para liberar <b>${esc(SESSAO.email)}</b> como apresentador.</p><button class="btn" onclick="sair()">Sair</button></div>`)
   if (pf.trocar) return telaSenhaNova(iniciar)
   A.perfil = pf.perfil; A.nome = pf.nome
   const id = new URLSearchParams(location.search).get('sala')
