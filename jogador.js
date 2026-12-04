@@ -59,7 +59,7 @@ async function lerQR() {
     const v = $('qr-v'); v.srcObject = _stream; await v.play(); $('qr-msg').textContent = 'Segure o celular parado em frente ao código.'
     let detector = null
     if ('BarcodeDetector' in window) { try { detector = new BarcodeDetector({ formats: ['qr_code'] }) } catch (e) {} }
-    if (!detector && !window.jsQR) await carregarScript('assets/vendor/jsQR.js')
+    if (!detector && !window.jsQR) await carregarScript('jsQR.js')
     const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true })
     const passo = async () => {
       if (!_stream || !$('qr-v')) return
